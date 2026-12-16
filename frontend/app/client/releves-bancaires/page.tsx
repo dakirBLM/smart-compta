@@ -276,19 +276,6 @@ export default function ClientBankStatementsPage() {
         ) : (
           <>
             <form onSubmit={send} className="mx-auto max-w-xl space-y-4">
-              <label className="block space-y-1.5">
-                <span className="text-sm font-semibold text-brand">{t("choisirEntreprise")}</span>
-                <select
-                  value={entrepriseId}
-                  onChange={(event) => setEntrepriseId(event.target.value)}
-                  className="h-10 w-full rounded-xl border border-[#e5e9e6] bg-white px-3 text-sm text-gray-800"
-                >
-                  {entreprises.map((entreprise) => (
-                    <option key={entreprise.id} value={entreprise.id}>{entreprise.nom}</option>
-                  ))}
-                </select>
-              </label>
-
               <FileDropZone
                 title={t("importerReleve")}
                 file={file}
