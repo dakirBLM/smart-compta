@@ -604,7 +604,7 @@ export function ChatThread({
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onComposerKeyDown}
             placeholder={t("ecrireMessage")}
-            className="block w-full resize-none bg-transparent px-3 pb-1 pt-2.5 text-base leading-relaxed text-[#17221f] outline-none placeholder:text-gray-400 sm:text-[15px]"
+            className="block min-h-[40px] w-full resize-none bg-transparent px-3 pb-1 pt-2.5 text-base leading-relaxed text-[#17221f] outline-none placeholder:text-gray-400 sm:text-[15px]"
           />
           <div className="flex items-center justify-between px-2 pb-2">
             <input
