@@ -155,7 +155,7 @@ export function EntrepriseForm({
     setStep(step + 1);
   }
 
-  async function saveEntreprise(): Promise<Entreprise | null> {
+  async function saveEntreprise(portalClient?: object): Promise<Entreprise | null> {
     setError("");
     const err = validateStep1() || validateStep2();
     if (err) {
@@ -180,6 +180,7 @@ export function EntrepriseForm({
         activite: activites[0] ?? "",
         activite2: activites[1] ?? "",
         bank_accounts: bankPayload,
+        ...(portalClient ? { client: portalClient } : {}),
       };
       const ent =
         mode === "create"
@@ -200,22 +201,17 @@ export function EntrepriseForm({
   }
 
   async function handleCreate(sendEmail: boolean) {
-    const ent = await saveEntreprise();
-    if (!ent) return;
-    if (client.username && client.password) {
-      try {
-        await api.post(`/api/entreprises/${ent.id}/clients/`, {
-          nom_client: client.nom_client || client.username,
-          username: client.username,
-          password: client.password,
-          email: sendEmail ? client.email : "",
-        });
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Erreur création client");
-        return;
-      }
-    }
-    onDone(ent);
+    const portalClient =
+      client.username && client.password
+        ? {
+            nom_client: client.nom_client || client.username,
+            username: client.username,
+            password: client.password,
+            email: sendEmail ? client.email : "",
+          }
+        : undefined;
+    const ent = await saveEntreprise(portalClient);
+    if (ent) onDone(ent);
   }
 
   const lastStep = mode === "edit" ? 2 : 3;
