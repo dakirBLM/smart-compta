@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Download, ExternalLink, FileText, X } from "lucide-react";
 import { ClientShell } from "@/components/ClientShell";
@@ -22,6 +22,7 @@ export default function ClientBankStatementsPage() {
   const router = useRouter();
   const search = useSearchParams();
   const detailId = search.get("id");
+  const activeView = search.get("tab") === "history" ? "history" : "scanner";
   const [entreprises, setEntreprises] = useState<ClientEntreprise[]>([]);
   const [entrepriseId, setEntrepriseId] = useState("");
   const [submissions, setSubmissions] = useState<BankStatementSubmission[]>([]);
@@ -151,7 +152,7 @@ export default function ClientBankStatementsPage() {
     const extension = detail?.original_filename.split(".").pop()?.toLowerCase() ?? "";
     const isPdf = extension === "pdf";
     const isImage = ["jpg", "jpeg", "png"].includes(extension);
-    const backToList = () => router.push("/client/releves-bancaires");
+    const backToList = () => router.push("/client/releves-bancaires?tab=history");
 
     return (
       <ClientShell>
@@ -255,8 +256,32 @@ export default function ClientBankStatementsPage() {
 
   return (
     <ClientShell>
-      <div className="mx-auto max-w-3xl space-y-6">
-        <h1 className="text-xl font-semibold tracking-tight text-[#17221f]">{t("relevesClient")}</h1>
+      <section className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-lg font-semibold tracking-tight text-[#214f40]">{t("relevesClient")}</h1>
+          <div role="group" aria-label={t("relevesClient")} className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={activeView === "history"}
+              onClick={() => router.push("/client/releves-bancaires?tab=history")}
+              className={`h-10 rounded-full px-4 text-sm font-semibold ${
+                activeView === "history" ? "bg-[#1f3d35] text-white" : "border border-[#e5e9e6] bg-white text-[#214f40]"
+              }`}
+            >
+              {t("historiqueReleves")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={activeView === "scanner"}
+              onClick={() => router.push("/client/releves-bancaires?tab=scanner")}
+              className={`h-10 rounded-full px-4 text-sm font-semibold ${
+                activeView === "scanner" ? "bg-[#1f3d35] text-white" : "border border-[#e5e9e6] bg-white text-[#214f40]"
+              }`}
+            >
+              {t("scannerImport")}
+            </button>
+          </div>
+        </div>
 
         {error && (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -273,8 +298,8 @@ export default function ClientBankStatementsPage() {
           <div className="flex justify-center py-10"><Spinner className="h-7 w-7 text-brand" /></div>
         ) : entreprises.length === 0 ? (
           <Card><p className="py-5 text-center text-sm text-gray-500">{t("aucuneEntrepriseAssociee")}</p></Card>
-        ) : (
-          <>
+        ) : activeView === "scanner" ? (
+          <section aria-label={t("scannerImport")} className="space-y-3">
             <form onSubmit={send} className="mx-auto max-w-xl space-y-4">
               <FileDropZone
                 title={t("importerReleve")}
@@ -290,38 +315,61 @@ export default function ClientBankStatementsPage() {
                 </Button>
               </div>
             </form>
-
-            <section className="space-y-3">
-              <h2 className="text-sm font-bold uppercase text-gray-500">{t("historiqueReleves")}</h2>
-              {loadingHistory ? (
-                <div className="flex justify-center py-8"><Spinner className="h-6 w-6 text-brand" /></div>
-              ) : submissions.length === 0 ? (
-                <Card><p className="py-5 text-center text-sm text-gray-500">{t("aucunReleveEnvoye")}</p></Card>
-              ) : (
-                submissions.map((submission) => (
-                  <Card key={submission.id} className="flex flex-wrap items-center justify-between gap-3 transition-colors hover:border-lime hover:shadow-card-hover">
-                    <div className="min-w-0">
-                      <a
-                        href={`/client/releves-bancaires?id=${submission.id}`}
-                        className="block truncate text-sm font-semibold text-brand underline-offset-2 hover:underline"
+          </section>
+        ) : (
+          <section aria-labelledby="bank-statement-history" className="space-y-3">
+            <h2 id="bank-statement-history" className="text-sm font-bold uppercase text-gray-500">
+              {t("historiqueReleves")}
+            </h2>
+            {loadingHistory ? (
+              <div className="flex justify-center py-8"><Spinner className="h-6 w-6 text-brand" /></div>
+            ) : submissions.length === 0 ? (
+              <Card><p className="py-5 text-center text-sm text-gray-500">{t("aucunReleveEnvoye")}</p></Card>
+            ) : (
+              submissions.map((submission) => {
+                const fileType = submission.original_filename.match(/\.([^.]+)$/)?.[1]?.toUpperCase() ?? "—";
+                return (
+                  <Card key={submission.id} className="transition-colors hover:border-lime hover:shadow-card-hover">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <BankStatementThumbnail submission={submission} />
+                        <div className="min-w-0 flex-1 space-y-3">
+                          <a
+                            href={`/client/releves-bancaires?id=${submission.id}&tab=history`}
+                            className="block break-all text-sm font-semibold text-brand underline-offset-2 hover:underline"
+                          >
+                            {submission.original_filename}
+                          </a>
+                          <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                            <div>
+                              <dt className="text-gray-500">{t("nomEntreprise")}</dt>
+                              <dd className="break-words font-medium text-gray-800">{submission.entreprise_nom}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-gray-500">{t("dateEnvoi")}</dt>
+                              <dd className="font-medium text-gray-800">{formatDateTime(submission.submitted_at)}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-gray-500">{t("typeFichier")}</dt>
+                              <dd className="font-medium text-gray-800">{fileType}</dd>
+                            </div>
+                          </dl>
+                        </div>
+                      </div>
+                      <span className={submission.status === "traite"
+                        ? "self-start rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800"
+                        : "self-start rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800"}
                       >
-                        {submission.original_filename}
-                      </a>
-                      <p className="text-xs text-gray-500">{t("dateEnvoi")} {formatDateTime(submission.submitted_at)}</p>
+                        {submission.status === "traite" ? t("releveTraite") : t("releveEnAttente")}
+                      </span>
                     </div>
-                    <span className={submission.status === "traite"
-                      ? "rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800"
-                      : "rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800"}
-                    >
-                      {submission.status === "traite" ? t("releveTraite") : t("releveEnAttente")}
-                    </span>
                   </Card>
-                ))
-              )}
-            </section>
-          </>
+                );
+              })
+            )}
+          </section>
         )}
-      </div>
+      </section>
     </ClientShell>
   );
 }
@@ -332,5 +380,70 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="text-gray-500">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </div>
+  );
+}
+
+function BankStatementThumbnail({ submission }: { submission: BankStatementSubmission }) {
+  const { t } = useI18n();
+  const containerRef = useRef<HTMLSpanElement>(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewUnavailable, setPreviewUnavailable] = useState(false);
+  const extension = submission.original_filename.split(".").pop()?.toLowerCase() ?? "";
+  const isPdf = extension === "pdf";
+  const isImage = ["jpg", "jpeg", "png"].includes(extension);
+  const contentType = isPdf
+    ? "application/pdf"
+    : extension === "png"
+      ? "image/png"
+      : "image/jpeg";
+
+  useEffect(() => {
+    if ((!isPdf && !isImage) || !containerRef.current) return;
+
+    let active = true;
+    let objectUrl = "";
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      downloadBankStatementSubmission(submission.id)
+        .then((blob) => {
+          if (!active) return;
+          objectUrl = URL.createObjectURL(new Blob([blob], { type: contentType }));
+          setPreviewUrl(objectUrl);
+        })
+        .catch(() => {
+          if (active) setPreviewUnavailable(true);
+        });
+    }, { rootMargin: "200px" });
+
+    observer.observe(containerRef.current);
+    return () => {
+      active = false;
+      observer.disconnect();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [contentType, isImage, isPdf, submission.id]);
+
+  return (
+    <span
+      ref={containerRef}
+      aria-label={previewUnavailable ? t("apercuIndisponible") : submission.original_filename}
+      className="grid h-20 w-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-brand"
+    >
+      {previewUrl && isPdf ? (
+        <iframe
+          src={`${previewUrl}#toolbar=0&navpanes=0&scrollbar=0`}
+          title={submission.original_filename}
+          aria-hidden="true"
+          tabIndex={-1}
+          className="pointer-events-none h-full w-full"
+        />
+      ) : previewUrl && isImage ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={previewUrl} alt="" className="h-full w-full object-contain" />
+      ) : (
+        <FileText size={24} />
+      )}
+    </span>
   );
 }

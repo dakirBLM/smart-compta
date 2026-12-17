@@ -277,8 +277,8 @@ export function ClientScanner({ onSent }: { onSent?: () => void }) {
         <Button variant="outline" onClick={() => setShowCamera(true)}>
           <Camera size={16} /> Scanner
         </Button>
-        <Button variant="success" onClick={send} disabled={!file || !quality?.ok}>
-          {t("envoyer")}
+        <Button variant="primary" onClick={send} disabled={!file || !quality?.ok}>
+          {t("envoyerAuComptable")}
         </Button>
       </div>
 
