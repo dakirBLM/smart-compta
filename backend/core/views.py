@@ -277,9 +277,16 @@ class EntrepriseListCreateView(APIView):
         qs = Entreprise.objects.filter(accountant=request.user)
         return Response(EntrepriseSerializer(qs, many=True).data)
 
+    @transaction.atomic
     def post(self, request):
-        serializer = EntrepriseSerializer(data=request.data)
+        serializer = EntrepriseSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
+
+        client_serializer = None
+        if request.data.get("client"):
+            client_serializer = CreateClientSerializer(data=request.data["client"])
+            client_serializer.is_valid(raise_exception=True)
+
         entreprise = serializer.save(accountant=request.user)
         # Seed the first fiscal year from exercice_comptable if it is a year.
         try:
@@ -289,6 +296,9 @@ class EntrepriseListCreateView(APIView):
             )
         except (ValueError, TypeError):
             pass
+
+        if client_serializer:
+            _create_client_access(entreprise, client_serializer.validated_data)
         return Response(EntrepriseSerializer(entreprise).data,
                         status=status.HTTP_201_CREATED)
 
@@ -302,7 +312,9 @@ class EntrepriseDetailView(APIView):
 
     def put(self, request, pk):
         entreprise = _accountant_entreprise(request, pk)
-        serializer = EntrepriseSerializer(entreprise, data=request.data, partial=True)
+        serializer = EntrepriseSerializer(
+            entreprise, data=request.data, partial=True, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
@@ -340,6 +352,19 @@ class EntrepriseDetailView(APIView):
 # --------------------------------------------------------------------------- #
 # Clients (portail)
 # --------------------------------------------------------------------------- #
+def _create_client_access(entreprise, data):
+    client = User.objects.create_user(
+        username=data["username"],
+        password=data["password"],
+        email=data.get("email", ""),
+        phone=data.get("phone", ""),
+        role=User.Role.CLIENT,
+    )
+    return ClientAccess.objects.create(
+        client=client, entreprise=entreprise, nom_client=data["nom_client"]
+    )
+
+
 class ClientListCreateView(APIView):
     permission_classes = [IsAccountant]
 
@@ -353,17 +378,7 @@ class ClientListCreateView(APIView):
         entreprise = _accountant_entreprise(request, pk)
         serializer = CreateClientSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        client = User.objects.create_user(
-            username=data["username"],
-            password=data["password"],
-            email=data.get("email", ""),
-            phone=data.get("phone", ""),
-            role=User.Role.CLIENT,
-        )
-        access = ClientAccess.objects.create(
-            client=client, entreprise=entreprise, nom_client=data["nom_client"]
-        )
+        access = _create_client_access(entreprise, serializer.validated_data)
         return Response(ClientAccessSerializer(access).data,
                         status=status.HTTP_201_CREATED)
 

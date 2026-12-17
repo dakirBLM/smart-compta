@@ -184,6 +184,54 @@ class CompanyBankAccountAPITests(APITestCase):
         payload.update(extra)
         return payload
 
+    def test_company_and_client_are_created_together(self):
+        payload = self.company_payload(
+            "With client",
+            client={"nom_client": "Ali", "username": "ali", "password": "Str0ng!Passw0rd#"},
+        )
+
+        response = self.client.post(self.list_url, payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        access = ClientAccess.objects.get(client__username="ali")
+        self.assertEqual(access.entreprise_id, response.data["id"])
+
+    def test_taken_username_creates_neither_company_nor_client(self):
+        get_user_model().objects.create_user(username="ali", password="x", role="client")
+        payload = self.company_payload(
+            "Taken username",
+            client={"nom_client": "Ali", "username": "ali", "password": "Str0ng!Passw0rd#"},
+        )
+
+        response = self.client.post(self.list_url, payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("username", response.data)
+        self.assertFalse(Entreprise.objects.filter(nom="Taken username").exists())
+        self.assertEqual(ClientAccess.objects.count(), 0)
+
+    def test_duplicate_nif_answers_400_not_500(self):
+        payload = self.company_payload("Twice", nif="123456789012345")
+        self.client.post(self.list_url, payload, format="json")
+
+        response = self.client.post(self.list_url, payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("nif", response.data)
+
+    def test_editing_to_a_used_nis_answers_400_not_500(self):
+        self.client.post(
+            self.list_url, self.company_payload("Taken", nis="987654321098765"), format="json"
+        )
+        other = self.client.post(self.list_url, self.company_payload("Other"), format="json")
+
+        response = self.client.put(
+            f"{self.list_url}{other.data['id']}/", {"nis": "987654321098765"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("nis", response.data)
+
     def test_new_company_requires_at_least_one_bank(self):
         for bank_accounts in ([], [{"bank_name": "   "}], [{"account_number": "123"}]):
             response = self.client.post(
